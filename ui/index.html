@@ -1,0 +1,693 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tapo NVR Pro</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/ui/styles.css">
+</head>
+<body>
+
+  <!-- ════════════════════════════════ Sidebar ══════════════════════════════ -->
+  <nav class="sidebar">
+    <div class="sidebar-logo">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/>
+        <line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/>
+        <line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/>
+      </svg>
+      <span class="sidebar-brand">NVR Pro</span>
+    </div>
+
+    <div class="sidebar-host">
+      <label class="field-inline">
+        <span>Camera Host</span>
+        <input id="hostInput" type="text" placeholder="IP / tên camera" autocomplete="off">
+      </label>
+    </div>
+
+    <ul class="nav-list">
+      <li>
+        <button class="nav-btn active" data-tab="tab-live">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="3" width="20" height="14" rx="2"/>
+            <path d="M8 21h8M12 17v4"/>
+          </svg>
+          <span>Live</span>
+          <span id="liveDot" class="nav-dot dot-off"></span>
+        </button>
+      </li>
+      <li>
+        <button class="nav-btn" data-tab="tab-playback">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="5 3 19 12 5 21 5 3"/>
+          </svg>
+          <span>Playback</span>
+        </button>
+      </li>
+      <li>
+        <button class="nav-btn" data-tab="tab-cv">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+          <span>Computer Vision</span>
+          <span id="cvDot" class="nav-dot dot-off"></span>
+        </button>
+      </li>
+      <li>
+        <button class="nav-btn" data-tab="tab-stealth">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+          <span>Stealth Mask</span>
+          <span id="stealthDot" class="nav-dot dot-off"></span>
+        </button>
+      </li>
+      <li>
+        <button class="nav-btn" data-tab="tab-camera">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M23 7l-7 5 7 5V7z"/>
+            <rect x="1" y="5" width="15" height="14" rx="2"/>
+          </svg>
+          <span>Camera</span>
+        </button>
+      </li>
+    </ul>
+
+    <div class="sidebar-bottom">
+      <button id="refreshAllBtn" class="btn btn-ghost btn-sm btn-full">&#x21BA; Refresh All</button>
+      <p id="sidebarStatus" class="status-line">Ready</p>
+    </div>
+  </nav>
+
+  <!-- ══════════════════════════════ Main Area ══════════════════════════════ -->
+  <div class="main-area">
+
+    <!-- ═══════════════════════════════ LIVE ════════════════════════════════ -->
+    <section id="tab-live" class="tab-panel active">
+      <div class="panel-header">
+        <div><h1>Live View</h1></div>
+        <div class="panel-header-actions">
+          <select id="streamSelect" class="select-sm">
+            <option value="main">Main Stream</option>
+            <option value="sub">Sub Stream</option>
+          </select>
+          <label class="input-labeled-sm" title="Frames per second">
+            <span>FPS</span>
+            <input id="fpsInput" type="number" min="1" max="20" value="6" class="input-sm">
+          </label>
+          <label class="input-labeled-sm" title="JPEG quality (2=best, 31=worst)">
+            <span>Quality</span>
+            <input id="qualityInput" type="number" min="2" max="31" value="7" class="input-sm">
+          </label>
+          <button id="startLiveBtn" class="btn btn-primary">&#x25B6; Start</button>
+          <button id="stopLiveBtn" class="btn btn-ghost" disabled>&#x25A0; Stop</button>
+        </div>
+      </div>
+
+      <div class="live-grid">
+        <div class="live-viewport-wrap">
+          <div class="live-viewport" id="liveViewport">
+            <img id="liveImage" alt="Live stream">
+            <canvas id="cvCanvas"></canvas>
+            <div id="liveOverlay" class="live-overlay">
+              <div class="live-pulse" id="livePulse"></div>
+              <span id="liveLabel">STOPPED</span>
+            </div>
+            <div id="detectionBadges" class="detection-badges"></div>
+          </div>
+
+          <div class="cv-toolbar">
+            <label class="toggle-label">
+              <input type="checkbox" id="cvEnabledCheckbox">
+              <span class="toggle-track"></span>
+              <span>AI Detection</span>
+            </label>
+            <label class="toggle-label">
+              <input type="checkbox" id="cvBoxesCheckbox" checked>
+              <span class="toggle-track"></span>
+              <span>Boxes</span>
+            </label>
+            <select id="cvModelSelect" class="select-sm">
+              <option value="coco-ssd">COCO-SSD</option>
+            </select>
+            <button id="captureFrameBtn" class="btn btn-ghost btn-sm">&#x1F4F7; Capture Frame</button>
+          </div>
+          <div id="cvStatusBar" class="cv-status-bar">Model: chua tai — bat AI Detection de tu dong tai</div>
+        </div>
+
+        <div class="live-side">
+          <div class="card">
+            <div class="card-head"><h3>RTSP URL</h3></div>
+            <code id="rtspUrl" class="mono-code">--</code>
+            <button id="copyRtspBtn" class="btn btn-ghost btn-sm mt-05">Copy</button>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Detection Log</h3></div>
+            <div id="detectionLog" class="detect-log"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Activity Log</h3></div>
+            <div id="logBox" class="log-box"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════ PLAYBACK ═══════════════════════════════ -->
+    <section id="tab-playback" class="tab-panel">
+      <div class="panel-header"><div><h1>Playback</h1></div></div>
+
+      <div class="card mb-1">
+        <div class="control-row">
+          <label class="field">
+            <span>Ngày</span>
+            <div class="input-row">
+              <input id="clipDateInput" type="date">
+              <button id="todayBtn" class="btn btn-ghost btn-sm" title="Đặt ngày hôm nay">Hôm nay</button>
+            </div>
+          </label>
+          <label class="field">
+            <span title="Camera lưu clip theo list index. 0 = bắt đầu từ clip đầu tiên của ngày.">
+              Start Index <small class="muted">(bỏ qua N clip)</small>
+            </span>
+            <input id="startIndexInput" type="number" min="0" value="0">
+          </label>
+          <label class="field">
+            <span title="Lấy đến index này. Tăng nếu có nhiều hơn X clip/ngày.">
+              End Index <small class="muted">(tối đa N clip)</small>
+            </span>
+            <input id="endIndexInput" type="number" min="0" value="200">
+          </label>
+          <div class="field-action">
+            <button id="loadClipsBtn" class="btn btn-primary">Load Clips</button>
+            <button id="loadEventsBtn" class="btn btn-ghost">Events</button>
+          </div>
+        </div>
+        <p id="eventsInfo" class="subtle mt-03"></p>
+      </div>
+
+      <div class="card mb-1">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Bắt đầu</th>
+                <th>Kết thúc</th>
+                <th>Thời lượng</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="clipTableBody">
+              <tr><td colspan="4" class="muted">Chưa load clip.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" id="playerCard">
+        <div class="card-head">
+          <h3 id="selectedClipInfo">Chưa chọn clip.</h3>
+          <div class="player-actions">
+            <button id="downloadClipBtn" class="btn btn-success">⬇ Download</button>
+            <button id="stealthApplyBtn" class="btn btn-stealth disabled" title="Áp Stealth Mask lên clip này">🛡 Apply Stealth</button>
+            <button id="reverseOverrideBtn" class="btn btn-ghost disabled" title="Xoá override playback cho clip này">↩ Reverse Override</button>
+          </div>
+        </div>
+
+        <div class="player-wrap">
+          <video id="playbackPlayer" controls preload="metadata"></video>
+          <div class="trim-bar" id="trimBar">
+            <div class="trim-track" id="trimTrack">
+              <div class="trim-region" id="trimRegion"></div>
+              <div class="trim-handle trim-left" id="trimLeft" title="Kéo để set điểm bắt đầu cắt"></div>
+              <div class="trim-handle trim-right" id="trimRight" title="Kéo để set điểm kết thúc cắt"></div>
+              <div class="trim-playhead" id="trimPlayhead"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="trim-info">
+          <span id="trimStartLabel">Start: 0:00</span>
+          <span id="trimDurationLabel">Duration: --</span>
+          <span id="trimEndLabel">End: 0:00</span>
+          <button id="downloadTrimBtn" class="btn btn-ghost btn-sm">&#x2B07; Download Trim</button>
+        </div>
+        <p class="subtle mt-03">
+          HTTP 401 khi download → thêm <code>cloud_password</code> vào <code>config.json</code>.
+          Apply Stealth sẽ tự download clip nếu chưa có file local, và mặc định ghi đè clip đó.
+        </p>
+      </div>
+
+      <!-- Local files manager -->
+      <div class="card mt-1">
+        <div class="card-head">
+          <h3>&#x1F4C2; Local File Manager</h3>
+          <button id="loadLocalFilesBtn" class="btn btn-ghost btn-sm" aria-label="Refresh file list">&#x21BB; Refresh</button>
+        </div>
+        <p class="subtle mb-05">File .mp4 / .mov đã download hoặc xử lý trong thư mục playback.</p>
+        <div class="table-wrap">
+          <table id="localFilesTable">
+            <thead>
+              <tr>
+                <th>File</th>
+                <th>Size</th>
+                <th>Modified</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="localFilesTbody">
+              <tr><td colspan="4" class="muted subtle">Bấm Refresh để load.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════ COMPUTER VISION ══════════════════════════ -->
+    <section id="tab-cv" class="tab-panel">
+      <div class="panel-header"><div><h1>Computer Vision</h1></div></div>
+
+      <div class="cv-two-col">
+        <div>
+          <div class="card mb-1">
+            <div class="card-head"><h3>Model &amp; Settings</h3></div>
+            <div class="control-row">
+              <label class="field">
+                <span>Model</span>
+                <select id="cvModelSelectFull" class="select-sm">
+                  <option value="coco-ssd">COCO-SSD (người / vật thể)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Min Confidence: <strong id="cvConfValue">0.45</strong></span>
+                <input id="cvConfThreshold" type="range" min="0.1" max="0.99" step="0.01" value="0.45">
+              </label>
+            </div>
+            <div class="button-row mt-05">
+              <button id="cvLoadModelBtn" class="btn btn-primary">Load Model</button>
+              <button id="cvStartDetectBtn" class="btn btn-success disabled">Start Detect</button>
+              <button id="cvStopDetectBtn" class="btn btn-ghost disabled">Stop</button>
+            </div>
+            <div id="cvModelStatus" class="status-chip status-idle mt-05">Idle — chưa load model</div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>Object Summary</h3></div>
+            <div id="cvSummaryChart" class="cv-summary">
+              <p class="subtle">Bắt đầu detect để xem thống kê.</p>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card mb-1">
+            <div class="card-head"><h3>Detection Preview</h3></div>
+            <div class="preview-frame">
+              <img id="cvDetectImage" class="cv-detect-img" alt="CV feed">
+              <canvas id="cvDetectCanvas" class="cv-detect-canvas"></canvas>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>Event Log</h3></div>
+            <div id="cvEventLog" class="detect-log detect-log-tall"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════ STEALTH ═══════════════════════════════ -->
+    <section id="tab-stealth" class="tab-panel">
+      <div class="panel-header">
+        <div>
+          <h1>Stealth Mask</h1>
+          <p class="panel-sub">Thay thế nội dung video bằng frame "cảnh vắng". Timestamp vẫn chạy bình thường.</p>
+        </div>
+      </div>
+
+      <div class="stealth-grid">
+        <div class="card">
+          <div class="card-head">
+            <h3>Frame Gallery</h3>
+            <div class="card-head-actions">
+              <button id="captureStealthFrameBtn" class="btn btn-primary btn-sm" aria-label="Capture frame from camera">&#x1F4F7; Capture</button>
+              <button id="uploadFrameBtn" class="btn btn-ghost btn-sm" aria-label="Upload JPEG file">⬆ Upload</button>
+            </div>
+          </div>
+          <div id="stealthFrameGallery" class="frame-gallery">
+            <p class="muted subtle">Chưa có frame. Dùng Capture Now khi camera đang nhìn cảnh vắng.</p>
+          </div>
+
+          <!-- Extract calm frame from a local video clip -->
+          <details class="extract-video-details" id="extractVideoDetails">
+            <summary>Trích frame từ video nội bộ</summary>
+            <div class="extract-video-body">
+              <div class="extract-video-row">
+                <label class="field">
+                  <span>Video file (local)</span>
+                  <select id="extractVideoSelect" class="select-sm">
+                    <option value="">— chọn file —</option>
+                  </select>
+                </label>
+                <button id="refreshExtractFilesBtn" class="btn btn-ghost btn-sm" aria-label="Refresh file list">&#x21BB;</button>
+              </div>
+              <video id="extractVideoPlayer" class="extract-video-player d-none"
+                     controls muted preload="metadata"></video>
+              <div class="extract-video-footer">
+                <span class="extract-time-display" id="extractTimeDisplay">00:00.000</span>
+                <button id="extractFrameBtn" class="btn btn-primary btn-sm" disabled>
+                  &#x1F4F8; Dùng frame này
+                </button>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Time Slots</h3>
+            <button id="saveStealthBtn" class="btn btn-success btn-sm">&#x1F4BE; Save Config</button>
+          </div>
+          <p class="subtle mb-05">Bật slot + chọn frame → nội dung khung giờ đó sẽ bị che khi Apply Stealth.</p>
+          <div id="stealthSlots" class="stealth-slots"></div>
+          <button id="addSlotBtn" class="btn btn-ghost btn-sm mt-05">+ Thêm slot tùy chỉnh</button>
+        </div>
+      </div>
+
+      <!-- Stealth apply options -->
+      <div class="card mt-1">
+        <div class="card-head">
+          <h3>Apply Options</h3>
+          <div class="card-head-actions">
+            <button id="stealthPreviewBtn" class="btn btn-ghost btn-sm">&#x1F50D; Preview</button>
+          </div>
+        </div>
+        <div class="options-row">
+          <label class="field-slider">
+            <span>CRF quality
+              <small class="muted">(0=best, 51=worst)</small>
+            </span>
+            <div class="slider-row">
+              <input id="stealthCrfInput" type="range" min="0" max="51" value="20">
+              <span class="slider-value" id="stealthCrfVal">20</span>
+            </div>
+          </label>
+          <label class="field">
+            <span>Encode preset</span>
+            <select id="stealthPresetSelect" class="select-sm">
+              <option value="ultrafast">ultrafast</option>
+              <option value="veryfast" selected>veryfast</option>
+              <option value="fast">fast</option>
+              <option value="medium">medium</option>
+              <option value="slow">slow</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>1 image cho toàn clip (tuỳ chọn)</span>
+            <select id="stealthSingleFrameSelect" class="select-sm">
+              <option value="">— dùng Time Slots —</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Từ ngày giờ (tuỳ chọn)</span>
+            <input id="stealthRangeStartInput" type="datetime-local" class="input-sm">
+          </label>
+          <label class="field">
+            <span>Đến ngày giờ (tuỳ chọn)</span>
+            <input id="stealthRangeEndInput" type="datetime-local" class="input-sm">
+          </label>
+          <label class="toggle-label">
+            <input id="stealthOverwriteInput" type="checkbox" checked>
+            <span class="toggle-track"></span>
+            <span>Ghi đè file playback gốc</span>
+          </label>
+        </div>
+        <div id="stealthPreviewPanel" class="preview-panel mt-05 d-none"></div>
+      </div>
+
+      <!-- Manual segment mask -->
+      <div class="card mt-1">
+        <div class="card-head">
+          <h3>Manual Segment Mask</h3>
+          <span class="section-tag section-tag-stealth">Bypass slots</span>
+        </div>
+        <p class="subtle mb-05">Chỉ định chính xác offset (giây) cần che, hoạt động độc lập với Time Slots.</p>
+        <div class="seg-inputs">
+          <label class="field">
+            <span>Start offset (s)</span>
+            <input id="manualSegStart" type="number" min="0" step="0.5" value="0" class="input-num-sm">
+          </label>
+          <label class="field">
+            <span>End offset (s)</span>
+            <input id="manualSegEnd" type="number" min="0" step="0.5" value="10" class="input-num-sm">
+          </label>
+          <label class="field">
+            <span>Baseline frame</span>
+            <select id="manualSegFrame">
+              <option value="">– chọn frame –</option>
+            </select>
+          </label>
+          <button id="addManualSegBtn" class="btn btn-primary btn-sm">+ Add</button>
+        </div>
+        <ul id="manualSegList" class="manual-seg-list mt-05">
+          <li><span class="muted subtle">Chưa có segment.</span></li>
+        </ul>
+        <div class="button-row mt-05">
+          <button id="applyManualMaskBtn" class="btn btn-stealth btn-sm">&#x1F6E1; Apply Manual Mask</button>
+        </div>
+      </div>
+
+      <!-- Batch SD-Card override -->
+      <div class="card mt-1">
+        <div class="card-head">
+          <h3>Batch SD-Card Override</h3>
+          <span class="section-tag section-tag-stealth">Ghi đè hàng loạt</span>
+        </div>
+        <p class="subtle mb-05">
+          Tự động download toàn bộ clip trong ngày từ thẻ SD, áp Stealth Mask lên từng clip, và đăng ký
+          override. Các lần tải sau đó sẽ <strong>trả về bản đã che tự động</strong> — thay thế clip gốc
+          về mặt logic mà không xoá dữ liệu gốc trên SD.
+        </p>
+        <div class="options-row">
+          <label class="field">
+            <span>Ngày cần che (YYYY-MM-DD)</span>
+            <input id="batchDateInput" type="date" class="input-sm">
+          </label>
+          <label class="toggle-label">
+            <input id="batchSkipNoSegInput" type="checkbox" checked>
+            <span class="toggle-track"></span>
+            <span>Bỏ qua clip không có segment cần che</span>
+          </label>
+        </div>
+        <div class="button-row mt-05">
+          <button id="startBatchBtn" class="btn btn-stealth">&#x26A1; Bắt đầu Batch</button>
+          <button id="cancelBatchBtn" class="btn btn-ghost d-none">&#x2715; Dừng lại</button>
+        </div>
+        <div id="batchProgress" class="d-none mt-05">
+          <div class="progress-bar-wrap">
+            <div id="batchProgressBar" class="progress-bar" style="width:0%"></div>
+          </div>
+          <p id="batchProgressText" class="subtle mt-025">0 / 0</p>
+        </div>
+        <div id="batchResultLog" class="batch-log d-none mt-05"></div>
+      </div>
+
+      <!-- Probe & delete originals on SD card -->
+      <div class="card mt-1">
+        <div class="card-head">
+          <h3>Xóa bản gốc trên SD <span class="badge badge-warn">Thử nghiệm</span></h3>
+          <span class="section-tag section-tag-stealth">Undocumented API</span>
+        </div>
+        <p class="subtle mb-05">
+          Thử gọi các API ẩn (chưa được TP-Link công bố) để xóa video gốc trực tiếp khỏi thẻ SD.
+          Bắt đầu với <strong>Chỉ Probe</strong> — an toàn, không xóa dữ liệu thật — để xem firmware
+          có hỗ trợ method nào không. Bỏ tick mới thực hiện xóa thật.
+        </p>
+        <div class="options-row">
+          <label class="field">
+            <span>Ngày cần xóa (YYYY-MM-DD)</span>
+            <input id="deleteDateInput" type="date" class="input-sm">
+          </label>
+          <label class="toggle-label">
+            <input id="deleteDryRunInput" type="checkbox" checked>
+            <span class="toggle-track"></span>
+            <span>Chỉ Probe — không xóa thật</span>
+          </label>
+        </div>
+        <div class="button-row mt-05">
+          <button id="probeDeleteBtn" class="btn btn-ghost">&#x1F50D; Probe / Xóa</button>
+        </div>
+        <div id="probeDeleteResult" class="probe-result d-none mt-05"></div>
+      </div>
+
+      <div class="card mt-1">
+        <div class="card-head"><h3>Hướng dẫn sử dụng</h3></div>
+        <ol class="howto-list">
+          <li>Vào tab <strong>Live</strong> → khi camera đang nhìn cảnh vắng người → bấm <strong>Capture Frame</strong>.</li>
+          <li>Vào tab này → chọn frame đó cho từng khung giờ cần che → bật toggle → <strong>Save Config</strong>.</li>
+          <li>Vào tab <strong>Playback</strong> → chọn clip → bấm <strong>Apply Stealth</strong> (hệ thống tự download nếu cần).</li>
+          <li>Nếu muốn che theo mốc thời gian tuyệt đối: chọn <strong>1 image cho toàn clip</strong> + nhập <strong>Từ/Đến ngày giờ</strong>.</li>
+          <li>Mặc định hệ thống sẽ ghi đè file playback gốc. Nếu tắt “Ghi đè file playback gốc”, hệ thống sẽ tạo file mới.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ════════════════════════════ CAMERA ══════════════════════════════════ -->
+    <section id="tab-camera" class="tab-panel">
+      <div class="panel-header"><div><h1>Camera Control</h1></div></div>
+
+      <div class="camera-grid">
+        <div class="card">
+          <div class="card-head">
+            <h3>Privacy Mode</h3>
+            <span id="privacyBadge" class="badge">Unknown</span>
+          </div>
+          <div class="button-row">
+            <button id="privacyOnBtn" class="btn btn-danger">&#x1F512; Enable Privacy</button>
+            <button id="privacyOffBtn" class="btn btn-success">&#x1F513; Disable Privacy</button>
+            <button id="privacyRefreshBtn" class="btn btn-ghost">&#x21BB; Refresh</button>
+          </div>
+          <pre id="privacyInfo" class="mono-code mt-05"></pre>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>PTZ Control</h3></div>
+          <div class="ptz-pad">
+            <button data-angle="90"  class="ptz-btn ptz-up">&#x25B2;</button>
+            <button data-angle="270" class="ptz-btn ptz-left">&#x25C4;</button>
+            <button data-angle="0"   class="ptz-btn ptz-right">&#x25BA;</button>
+            <button data-angle="180" class="ptz-btn ptz-down">&#x25BC;</button>
+          </div>
+          <div class="control-row mt-05">
+            <label class="field">
+              <span>Góc thủ công (0–359°)</span>
+              <input id="manualAngleInput" type="number" min="0" max="359" value="0">
+            </label>
+            <button id="moveManualBtn" class="btn btn-ghost field-action-btn">Move</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Presets</h3>
+            <button id="loadPresetsBtn" class="btn btn-ghost btn-sm">Load</button>
+          </div>
+          <div id="presetList" class="preset-list"></div>
+        </div>
+
+        <!-- ──────────── Recording Control ──────────── -->
+        <div class="card card-wide">
+          <div class="card-head">
+            <h3>Recording Control</h3>
+            <span class="section-tag section-tag-stealth">SD Manipulation</span>
+          </div>
+
+          <!-- Loop recording -->
+          <div class="sub-section">
+            <div class="sub-head">
+              <strong>Loop Recording</strong>
+              <span id="loopBadge" class="badge">Unknown</span>
+            </div>
+            <p class="subtle mb-05">Tắt loop recording sẽ đóng băng footage khi thẻ SD đầy — camera dừng ghi đè dữ liệu cũ.</p>
+            <div class="button-row">
+              <button id="loopOnBtn"      class="btn btn-success btn-sm">&#x25CF; Loop ON</button>
+              <button id="loopOffBtn"     class="btn btn-danger  btn-sm">&#x25A0; Loop OFF</button>
+              <button id="loopRefreshBtn" class="btn btn-ghost   btn-sm">&#x21BB; Refresh</button>
+            </div>
+          </div>
+
+          <!-- Recording gap -->
+          <div class="sub-section mt-1">
+            <div class="sub-head"><strong>Recording Gap (Silent Window)</strong></div>
+            <p class="subtle mb-05">Tạo khoảng trống trong lịch ghi hình — camera không ghi trong khung giờ chỉ định, tạo gap vĩnh viễn trên SD.</p>
+            <div class="options-row">
+              <label class="field">
+                <span>Bắt đầu (HHMM)</span>
+                <input id="gapStartInput" type="text" maxlength="4" placeholder="e.g. 1400" class="input-sm" style="width:7rem">
+              </label>
+              <label class="field">
+                <span>Kết thúc (HHMM)</span>
+                <input id="gapEndInput" type="text" maxlength="4" placeholder="e.g. 1600" class="input-sm" style="width:7rem">
+              </label>
+            </div>
+            <div class="day-check-row mt-05">
+              <span class="subtle">Ngày áp dụng:</span>
+              <label><input type="checkbox" class="gap-day" value="sunday"    checked> CN</label>
+              <label><input type="checkbox" class="gap-day" value="monday"    checked> T2</label>
+              <label><input type="checkbox" class="gap-day" value="tuesday"   checked> T3</label>
+              <label><input type="checkbox" class="gap-day" value="wednesday" checked> T4</label>
+              <label><input type="checkbox" class="gap-day" value="thursday"  checked> T5</label>
+              <label><input type="checkbox" class="gap-day" value="friday"    checked> T6</label>
+              <label><input type="checkbox" class="gap-day" value="saturday"  checked> T7</label>
+              <label class="ml-1"><input type="checkbox" id="gapAllDays"> Tất cả</label>
+            </div>
+            <div class="button-row mt-05">
+              <button id="applyGapBtn"   class="btn btn-warn btn-sm">&#x2713; Áp dụng Gap</button>
+              <button id="resetPlanBtn"  class="btn btn-ghost btn-sm">&#x21BA; Reset 24/7</button>
+            </div>
+            <pre id="recordPlanResult" class="probe-result d-none mt-05"></pre>
+          </div>
+
+          <!-- Timezone shift -->
+          <div class="sub-section mt-1">
+            <div class="sub-head">
+              <strong>Timezone Shift (Ghost Date)</strong>
+              <span id="tzCurrentBadge" class="badge badge-warn">Unknown</span>
+            </div>
+            <p class="subtle mb-05">Dịch chuyển đồng hồ camera sang múi giờ khác — footage mới sẽ xuất hiện dưới ngày khác trong playback search.</p>
+            <div class="options-row">
+              <label class="field">
+                <span>Preset múi giờ</span>
+                <select id="tzPresetSelect" class="input-sm">
+                  <option value="">-- Chọn preset --</option>
+                  <option value="utc-12">UTC-12 (Ghost: -19h so với UTC+7)</option>
+                  <option value="utc-11">UTC-11</option>
+                  <option value="utc-8">UTC-8 (Los Angeles)</option>
+                  <option value="utc-5">UTC-5 (New York)</option>
+                  <option value="utc+0">UTC+0 (London)</option>
+                  <option value="utc+1">UTC+1 (Paris)</option>
+                  <option value="utc+7">UTC+7 (Hà Nội — RESTORE)</option>
+                  <option value="utc+8">UTC+8 (Singapore)</option>
+                  <option value="utc+9">UTC+9 (Tokyo)</option>
+                  <option value="utc+12">UTC+12</option>
+                  <option value="utc+14">UTC+14 (Ghost: +7h so với UTC+7)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>NTP</span>
+                <select id="tzTimingMode" class="input-sm">
+                  <option value="manual">Manual (NTP OFF)</option>
+                  <option value="ntp" selected>NTP (sync tự động)</option>
+                </select>
+              </label>
+            </div>
+            <div class="button-row mt-05">
+              <button id="applyTzBtn"   class="btn btn-warn btn-sm">&#x2713; Áp dụng TZ</button>
+              <button id="restoreTzBtn" class="btn btn-success btn-sm">&#x2713; Restore UTC+7/NTP</button>
+              <button id="refreshTzBtn" class="btn btn-ghost btn-sm">&#x21BB; Refresh</button>
+            </div>
+            <pre id="tzResult" class="probe-result d-none mt-05"></pre>
+          </div>
+        </div>
+
+        <div class="card card-wide">
+          <div class="card-head">
+            <h3>Camera Summary</h3>
+            <button id="refreshSummaryBtn" class="btn btn-ghost btn-sm">&#x21BB; Refresh</button>
+          </div>
+          <pre id="summaryBox" class="mono-code summary-box">{}</pre>
+        </div>
+      </div>
+    </section>
+
+  </div><!-- /.main-area -->
+
+  <div id="toastContainer" class="toast-container"></div>
+  <script src="/ui/app.js"></script>
+</body>
+</html>

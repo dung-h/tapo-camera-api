@@ -1,5 +1,14 @@
 {
-  "user": "user",
-  "password": "password",
-  "hosts": []
+  "user": "camera_local_user",
+  "password": "local_password",
+  "cloud_password": "",
+  "super_secret_key": "",
+  "stream_user": "stream_user",
+  "stream_password": "stream_password",
+  "hosts": [
+    {
+      "host": "camera-host-or-ip",
+      "name": "TapoCam"
+    }
+  ]
 }

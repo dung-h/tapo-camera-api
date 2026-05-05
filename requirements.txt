@@ -1,2 +1,4 @@
 pytapo
 bottle
+aiofiles
+waitress

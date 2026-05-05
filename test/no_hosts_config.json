@@ -1,5 +1,5 @@
 {
-  "user": "user",
-  "password": "password",
+  "user": "demo-user",
+  "password": "demo-password",
   "hosts": []
 }
